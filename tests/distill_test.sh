@@ -139,3 +139,16 @@ JSON
   rm -rf "$TMP"
   return $rc
 }
+
+test_distill_auth_failure_logged_as_auth_error() {
+  _distill_setup
+  printf 'Failed to authenticate. API Error: 401 OAuth access token has expired. Re-authenticate to continue.' > "$STUB"
+  env -u MNEME_DISTILL MNEME_GLOBAL_DIR="$TMP/cache" MNEME_TEST=1 \
+    MNEME_DISTILL_STUB="$STUB" bash "$DISTILL" \
+    <<< "$(printf '{"transcript_path":"%s"}' "$TRANSCRIPT")" >/dev/null 2>&1
+  local log rc=0; log="$(cat "$TMP/_distill.log" 2>/dev/null)"
+  assert_contains "$log" "status=auth_error" "a sign-in failure is logged as auth_error" || rc=1
+  assert_not_contains "$log" "status=parse_error" "and not as parse_error" || rc=1
+  rm -rf "$TMP"
+  return $rc
+}

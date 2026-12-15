@@ -229,6 +229,16 @@ PY
 DISTILL_STATUS="$(cat "$STATUS_FILE" 2>/dev/null || true)"
 rm -f "$RESP_FILE" "$STATUS_FILE"
 
+# A reply that is a sign-in error, not notes, gets its own status so the loader
+# can warn the user. Before this (2026-12-15) an expired Claude login was logged
+# as parse_error and capture failed unseen for weeks.
+if [ "$DISTILL_STATUS" = "parse_error" ]; then
+  case "$RESPONSE" in
+    *"Failed to authenticate"*|*"Not logged in"*|*"Please run /login"*|*"Invalid API key"*|*"OAuth"*"expired"*)
+      DISTILL_STATUS="auth_error" ;;
+  esac
+fi
+
 # Diagnostics (local only): a background process that fails silently is a trap.
 # One line per enabled run so "why did nothing get captured?" is answerable
 # (e.g. an auth error shows up in the head snippet). Disable with MNEME_DISTILL_QUIET=1.

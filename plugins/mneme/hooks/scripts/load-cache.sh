@@ -51,6 +51,37 @@ protocol = read(protocol_file)
 if protocol:
     parts.append(protocol)
 
+# Capture health: if the most recent background captures failed on sign-in, say so
+# up front (before the index, so the size cap never cuts it). Reads only the tail of
+# the diagnostics log and only its status fields, never note bodies. Lines written
+# before the auth_error status existed are recognised by their logged reply head.
+def capture_auth_failures():
+    try:
+        with open(os.path.join(os.path.dirname(global_cache), "_distill.log"), "rb") as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 16384))
+            lines = f.read().decode("utf-8", "replace").splitlines()
+    except OSError:
+        return 0
+    n = 0
+    for line in reversed(lines):
+        if "status=" not in line:
+            continue
+        old_style = "status=parse_error" in line and any(
+            t in line for t in ("Failed to authenticate", "Not logged in", "Please run /login", "Invalid API key"))
+        if "status=auth_error" in line or old_style:
+            n += 1
+        else:
+            break
+    return n
+
+auth_fails = capture_auth_failures()
+if auth_fails:
+    parts.append("# Mneme capture is failing\n\nThe last %d background capture(s) could not sign in "
+                 "to Claude, so nothing new is being remembered. Tell the user once, in plain words: "
+                 "open a terminal, run `claude`, type /login, then carry on. Do not try to fix it "
+                 "yourself." % auth_fails)
+
 gi = strip_h1(read(os.path.join(global_cache, "INDEX.md")))
 if gi:
     parts.append("# Mneme cache (global)\n\n" + gi)
