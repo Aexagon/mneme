@@ -16,4 +16,4 @@ Data lives outside the repo and is fully relocatable.
 
 Overlays: `<project>/.mneme/{cache,wiki}/` (project), and `MNEME_SPINE_DIR` (cross-agent spine, unset by default).
 
-Environment variables: `MNEME_GLOBAL_DIR` (global cache), `MNEME_MAX_CHARS` (injected-context cap, default 16000), `MNEME_SPINE_DIR` (spine, off by default), `MNEME_WIKI_DIR` (wiki home override), plus the `MNEME_DISTILL_*` family.
+Environment variables: `MNEME_GLOBAL_DIR` (global cache), `MNEME_MAX_CHARS` (injected-context cap, default 18000), `MNEME_SPINE_DIR` (spine, off by default), `MNEME_WIKI_DIR` (wiki home override), plus the `MNEME_DISTILL_*` family.

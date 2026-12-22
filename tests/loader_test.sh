@@ -79,3 +79,61 @@ test_loader_warns_when_capture_cannot_sign_in() {
   rm -rf "$tmp"
   assert_not_contains "$out" "Mneme capture is failing" "warning clears after a good run" || return 1
 }
+
+# Claude Code swaps hook text over ~10,000 characters for a 2 KB preview, so a big index must
+# arrive as two whole parts with every note in one of them.
+test_loader_splits_big_index_without_losing_notes() {
+  local root tmp p1 p2 all i
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  tmp="$(mktemp -d)"; mkdir -p "$tmp/cache" "$tmp/inbox"
+  printf 'a\n' > "$tmp/inbox/fact-a.md"
+  { printf '# Mneme cache\n\n'; for i in $(seq 100 250); do
+      printf -- '- [Note number %s](pattern-a-long-file-name-for-note-%s.md) — what note %s says in a short line\n' "$i" "$i" "$i"
+    done; } > "$tmp/cache/INDEX.md"
+  _part() { MNEME_GLOBAL_DIR="$tmp/cache" bash "$root/plugins/mneme/hooks/scripts/load-cache.sh" "$1"; }
+  p1="$(_part 1)"; p2="$(_part 2)"
+  rm -rf "$tmp"
+  [ "${#p1}" -lt 10000 ] && [ "${#p2}" -lt 10000 ] || { echo "a part is over the hook limit: ${#p1} ${#p2}"; return 1; }
+  all="$p1$p2"
+  for i in $(seq 100 250); do
+    case "$all" in *"Note number $i: what note $i says"*) ;; *) echo "note $i missing"; return 1;; esac
+  done
+  assert_contains "$p1" "1 auto-captured note(s) pending" "the inbox notice survives a big index" || return 1
+  assert_not_contains "$all" "Mneme index truncated" "nothing is left out" || return 1
+}
+
+test_loader_small_index_uses_one_part() {
+  local root tmp p1 p2
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  tmp="$(mktemp -d)"; mkdir -p "$tmp/cache"
+  printf '# Mneme cache\n\n- [Demo](fact-demo.md) — x\n' > "$tmp/cache/INDEX.md"
+  p1="$(MNEME_GLOBAL_DIR="$tmp/cache" bash "$root/plugins/mneme/hooks/scripts/load-cache.sh" 1)"
+  p2="$(MNEME_GLOBAL_DIR="$tmp/cache" bash "$root/plugins/mneme/hooks/scripts/load-cache.sh" 2)"
+  rm -rf "$tmp"
+  assert_contains "$p1" "[Demo](fact-demo.md)" "a small index keeps its links" || return 1
+  [ -z "$p2" ] || { echo "part 2 should be silent"; return 1; }
+}
+
+test_loader_marks_an_index_too_big_for_two_parts() {
+  local root tmp p1 p2 i
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  tmp="$(mktemp -d)"; mkdir -p "$tmp/cache"
+  { printf '# Mneme cache\n\n'; for i in $(seq 1 500); do printf -- '- [Note %s](fact-n-%s.md) — a line of text about note %s that takes up room\n' "$i" "$i" "$i"; done; } > "$tmp/cache/INDEX.md"
+  p1="$(MNEME_GLOBAL_DIR="$tmp/cache" MNEME_MAX_CHARS=99999 bash "$root/plugins/mneme/hooks/scripts/load-cache.sh" 1)"
+  p2="$(MNEME_GLOBAL_DIR="$tmp/cache" MNEME_MAX_CHARS=99999 bash "$root/plugins/mneme/hooks/scripts/load-cache.sh" 2)"
+  rm -rf "$tmp"
+  [ "${#p1}" -lt 10000 ] && [ "${#p2}" -lt 10000 ] || { echo "a part is over the hook limit: ${#p1} ${#p2}"; return 1; }
+  assert_contains "$p2" "Mneme index truncated" "the cut is announced" || return 1
+}
+
+test_loader_big_index_says_where_project_notes_live() {
+  local root tmp out i
+  root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  tmp="$(mktemp -d)"; mkdir -p "$tmp/cache" "$tmp/proj/.mneme/cache"
+  { printf '# Mneme cache\n\n'; for i in $(seq 1 110); do printf -- '- [Note %s](pattern-long-name-for-note-%s.md) — a line of text about note %s that takes up some room\n' "$i" "$i" "$i"; done; } > "$tmp/cache/INDEX.md"
+  printf '# Mneme cache\n\n- [Local](fact-local.md) — only here\n' > "$tmp/proj/.mneme/cache/INDEX.md"
+  out="$(for i in 1 2; do CLAUDE_PROJECT_DIR="$tmp/proj" MNEME_GLOBAL_DIR="$tmp/cache" bash "$root/plugins/mneme/hooks/scripts/load-cache.sh" "$i"; done)"
+  rm -rf "$tmp"
+  assert_contains "$out" "Local: only here" "the project note arrives" || return 1
+  assert_contains "$out" "$tmp/proj/.mneme/cache/INDEX.md" "the hint names the project index" || return 1
+}

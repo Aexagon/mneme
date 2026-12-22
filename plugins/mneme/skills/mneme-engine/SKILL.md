@@ -71,7 +71,7 @@ Types:
 `INDEX.md` is injected into every chat, so it is the budget that matters. Rules:
 - One bullet per note: `- [<Title>](<file>.md) — <description>`.
 - Put detail in the note body, never in the index line.
-- If the index grows past ~300 lines or ~16 KB, prune (run `/mneme:status prune`). Past that size Claude Code truncates it and the cache silently stops loading.
+- If the index grows past ~180 lines or ~20 KB, prune (run `/mneme:status prune`). Claude Code cuts any one hook's text at about 10,000 characters, so the loader sends a big index in two parts, without the file names. Past two parts, the last notes are left out.
 
 ## Cross-ref on write — keep the cache a graph
 

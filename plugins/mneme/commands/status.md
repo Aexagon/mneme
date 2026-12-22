@@ -23,7 +23,7 @@ SH
 ```
 
   If there is no `log.md` yet, say so. The log is an append-only timeline of saves / prunes / promotes; it is never injected into a chat.
-- Health flag: if `INDEX.md` exceeds ~300 lines or ~16 KB, warn that it is approaching the size where Claude Code stops loading it, and recommend pruning (the lean-index rule).
+- Health flag: if `INDEX.md` exceeds ~180 lines or ~20 KB, warn that it is approaching the size where the loader starts leaving notes out, and recommend pruning (the lean-index rule).
 - Auto-capture state: report ON or OFF. It is **ON by default**; it is OFF only if `~/.claude/mneme/config` contains `distill=off` (or `MNEME_DISTILL_ENABLED=0`). If ON, give the one-liner to disable it: `echo 'distill=off' >> ~/.claude/mneme/config`. If OFF, the one-liner to re-enable: remove that line.
 - Inbox: count auto-distilled notes waiting in `~/.claude/mneme/inbox/*.md` (also the legacy `~/.claude/mneme/cache/_pending/*.md` if it still exists; ignore `_`-prefixed files). If any, prompt the user to run `/mneme:review` to pull them.
 - One line on how the loop works: notes here load into every chat; save with `/mneme:remember`, search with `/mneme:recall`.
